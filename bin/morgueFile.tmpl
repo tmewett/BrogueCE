@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Type" content="text/html;charset=utf-8" />
+<title>Brogue Morgue File</title>
+<style type="text/css">
+
+.cbb {
+	color:black;
+	background-color:black;
+}
+
+body {
+	color:#CCCCCC;
+	background-color:#111111;
+	font-family: monospace;
+    font-size: large;
+}
+
+h2 {
+	color:white;
+	font-size:125%;
+	margin:0.5ex;
+	padding-top:1.5em;
+}
+h3 {
+	color:white;
+	font-size:110%;
+	margin: 1ex 0ex 0.25ex 1.5ex;
+}
+blockquote {
+	margin-top: 0px;
+}
+
+a {
+	background-color: inherit;
+	color: inherit;
+	text-decoration: inherit;
+}
+a:hover { border-bottom: 1px dotted gray; }
+
+th, td {
+  padding: 0.1em 0.3em;
+}
+
+.container {
+	width: 80%;
+	margin: 0 auto;
+	padding: 20px;
+	background-color:#222222;
+}
+
+#map {
+	margin: 2em 2em;
+	padding: 20px;
+}
+
+#map span {
+	padding: 0.1em 0.1em;
+}
+
+</style>
+</head>
+<body>
+
+<div class="container">
+<h2>Brogue <span id="version"></span> [<span id="mode"></span>]</h2>
+<h3>
+	Score: <span id="score"></span> -- <span id="description"></span>
+</h3>
+
+<h4>Game Stats:</h4>
+<ul>
+	<li>Seed: <span id="seed"></span></li>
+	<li>Gold: <span id="gold"></span> (of <span id="goldGenerated"></span> total)</li>
+	<li>Turns: <span id="playedTurns"></span> (of <span id="totalTurns"></span> total)</li>
+	<li>Depth: <span id="deepestLevel"></span></li>
+	<li>Started: <span id="dateStarted"></span></li>
+	<li>Ended: <span id="dateEnded"></span></li>
+	<li>Play Time: <span id="playTime"></span></li>
+</ul>
+
+<h4>Final Map:</h4>
+<div id="map"></div>
+
+<h4>Character Stats:</h4>
+<ul>
+	<li>Strength: <span id="maxStrength"></span></li>
+	<li>Hit Points: <span id="maxHP"></span></li>
+	<li>Reward Rooms: <span id="rewardRoomsGenerated"></span></li>
+	<li>Food: <span id="foodSpawned"></span></li>
+</ul>
+
+<h4>Final Inventory:</h4>
+<div id="inventory"></div>
+
+<h4>Consumed or Lost Items:</h4>
+<div id="lostItems"></div>
+
+<h4>Metered Items:</h4>
+<div id="meteredItems"></div>
+
+<h4>Monsters:</h4>
+<div id="monsters"></div>
+
+<h4>Totals:</h4>
+<ul>
+	<li>Kills: <span id="monstersKilled"></span></li>
+	<li>Damage to Monsters: <span id="damageToMonsters"></span></li>
+	<li>Damage from Monsters: <span id="damageFromMonsters"></span></li>
+	<li>Non-Combat Damage: <span id="nonCombatDamage"></span></li>
+</ul>
+
+<h4>Messages:</h4>
+<div id="messages"></div>
+
+
+<script>
+
+const generateList = (elemId) => {
+    const eList = document.getElementById(elemId);
+    const mList = morgue[elemId];
+	if (eList === undefined || eList == null) return;
+	if (mList === undefined || mList == null) return;
+    if (mList.length == undefined || mList.length <= 0) return;
+
+    const tb = document.createElement('table');
+
+    // Title line
+    const m = mList[0];
+    const tr = document.createElement('tr');
+    Object.keys(m).forEach( k => {
+        if (m[k] === undefined || m[k] === null) return;
+        if (typeof m[k] !== 'number' && typeof m[k] !== 'string') return;
+        const th = document.createElement('th');
+        th.textContent = k;
+        tr.appendChild(th);
+    });
+    eList.appendChild(tr);
+
+    // Items
+	mList.forEach( m => {
+        const tr = document.createElement('tr');
+		tr.classList.add(elemId);
+		Object.keys(m).forEach( k => {
+			if (m[k] === undefined || m[k] === null) return;
+			if (typeof m[k] !== 'number' && typeof m[k] !== 'string') return;
+			const td = document.createElement('td');
+			td.classList.add(k);
+            if (typeof m[k] === 'string') {
+                let text = m[k];
+                text = text.replace("KKK", "[GRAY]");
+                text = text.replace("}KU", "[RED]");
+                text = text.replace("UK}", "[PURPLE]");
+                text = text.replace("}}}", "[WHITE]");
+                // YELLOW: You have 2 black potions
+                // CYAN: Recording paused
+                td.textContent = text;
+            } else {
+                td.textContent = m[k];
+            }
+			tr.appendChild(td);
+		});
+        eList.appendChild(tr);
+    });
+}
+
+
+// const generateList = (elemId, fmt) => {
+//     const eList = document.getElementById(elemId);
+//     const mList = morgue[elemId];
+// 	if (eList === undefined || eList == null) return;
+// 	if (mList === undefined || mList == null) return;
+// 	mList.forEach( m => {
+//         const newDiv = document.createElement('div');
+//         newDiv.classList.add(elemId);
+//         eList.appendChild(fmt(newDiv, m))
+//     });
+// }
+//
+// const formatInventoryItem = (elem, obj) => {
+//     Object.keys(obj).forEach( k => {
+//         if (obj[k] === undefined || obj[k] === null) return;
+//         if (typeof obj[k] !== 'number' && typeof obj[k] !== 'string') return;
+//         const newMsg = document.createElement('div');
+//         newMsg.classList.add(k);
+//         newMsg.textContent = obj[k];
+//         elem.appendChild(newMsg);
+//     });
+// }
+// 
+// const formatLostItem = (obj) => {
+// 	
+// }
+// 
+// const formatMeteredItem = (obj) => {
+// 	
+// }
+// 
+// const formatMonster = (obj) => {
+// 	
+// }
+// 
+// const formatMessage = (obj) => {
+// 	
+// }
+
+const fillMorgueFile = () => {
+	// Insert text values into unique-named elements
+	Object.keys(morgue).forEach( k => {
+		const elem = document.getElementById(k);
+		if (elem === undefined || elem == null || morgue[k] == undefined || morgue[k] == null) return;
+		if (typeof morgue[k] !== 'number' && typeof morgue[k] !== 'string') return;
+		elem.textContent = morgue[k]; // Should work with most browsers safely
+	});
+
+	// Fill in the lists
+	generateList("inventory"); // ,formatInventoryItem);
+	generateList("lostItems"); // ,formatLostItem);
+	generateList("meteredItems"); // ,formatMeteredItem);
+	generateList("monsters"); // ,formatMonster);
+	generateList("messages"); // ,formatMessage);
+}
+
+// Decide the best way to set the map content
+const mapElem = document.getElementById("map");
+let setMapFn = ()=>{};	// TODO: Use the ascii map?
+if (mapElem) {
+	setMapFn = (v) => mapElem.innerHTML = v;
+	if (mapElem.setHTMLUnsafe) setMapFn = (v) => mapElem.setHTMLUnsafe(v);
+	if (mapElem.setHTML) setMapFn = (v) => mapElem.setHTML(v);
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+  fillMorgueFile();
+  setMapFn(htmlMap);
+});
+
+// ------------------------------------------
+// Generated content below

@@ -212,6 +212,7 @@ void initializeRogue(uint64_t seed) {
         free(rogue.meteredItems);
     }
 
+    clearMorgue();
     memset((void *) &rogue, 0, sizeof( playerCharacter )); // the flood
     rogue.playbackMode = playingback;
     rogue.playbackPaused = playbackPaused;
@@ -1239,6 +1240,10 @@ void gameOver(char *killedBy, boolean useCustomPhrasing) {
 
     rogue.gameHasEnded = true;
     rogue.gameExitStatusCode = EXIT_STATUS_SUCCESS;
+
+    if (!rogue.playbackMode) {
+        saveMorgueFile(rogue.quit ? GAME_END_QUIT : GAME_END_DIED, &theEntry, numGems);
+    }
 }
 
 void victory(boolean superVictory) {
@@ -1405,6 +1410,10 @@ void victory(boolean superVictory) {
 
     rogue.gameHasEnded = true;
     rogue.gameExitStatusCode = EXIT_STATUS_SUCCESS;
+
+    if (!rogue.playbackMode) {
+        saveMorgueFile(superVictory ? GAME_END_MASTERY : GAME_END_ASCEND, &theEntry, gemCount);
+    }
 }
 
 void enableEasyMode() {
