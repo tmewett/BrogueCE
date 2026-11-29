@@ -1,0 +1,1 @@
+Autoexplore and travel prefer to go around shallow water and bog, where eels, krakens and bog monsters can lurk submerged. They still cross it when there is no reasonable way around, or when you are levitating.
