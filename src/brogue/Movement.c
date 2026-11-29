@@ -1780,7 +1780,7 @@ void populateCreatureCostMap(short **costMap, const creature *monst) {
     short i, j, unexploredCellCost;
     creature *currentTenant;
     item *theItem;
-    unsigned long tFlags, cFlags;
+    unsigned long tFlags, tmFlags, cFlags;
 
     unexploredCellCost = 10 + (clamp(rogue.depthLevel, 5, 15) - 5) * 2;
 
@@ -1791,7 +1791,7 @@ void populateCreatureCostMap(short **costMap, const creature *monst) {
                 continue;
             }
 
-            getLocationFlags(i, j, &tFlags, NULL, &cFlags, monst == &player);
+            getLocationFlags(i, j, &tFlags, &tmFlags, &cFlags, monst == &player);
 
             if ((tFlags & T_OBSTRUCTS_PASSABILITY)
                  && (!cellHasTMFlag((pos){ i, j }, TM_IS_SECRET) || (discoveredTerrainFlagsAtLoc((pos){ i, j }) & T_OBSTRUCTS_PASSABILITY) || monst == &player)) {
@@ -1863,6 +1863,16 @@ void populateCreatureCostMap(short **costMap, const creature *monst) {
                 // and a mirrored totem may then beckon the player into lava.
                 if (pmap[i][j].layers[DUNGEON] == MACHINE_GLYPH
                     || pmap[i][j].layers[DUNGEON] == MACHINE_GLYPH_INACTIVE) {
+                    costMap[i][j] += 20;
+                }
+
+                // Steer around shallow water and bog: eels, krakens and bog monsters
+                // can lurk submerged there and strike without warning. This is only a
+                // preference, so a route through the water is still taken when there is
+                // no reasonable way around. Submerged monsters cannot reach a levitating
+                // player, so there is nothing to avoid then.
+                if ((tmFlags & TM_ALLOWS_SUBMERGING)
+                    && !player.status[STATUS_LEVITATING]) {
                     costMap[i][j] += 20;
                 }
 
