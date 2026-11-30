@@ -1464,6 +1464,7 @@ boolean monsterAvoids(const creature *monst, pos p) {
     // gas or other environmental traps
     if ((tFlags & T_IS_DF_TRAP & ~terrainImmunities)
         && !(cFlags & PRESSURE_PLATE_DEPRESSED)
+        && !((monst->info.flags & MONST_SUBMERGES) && cellHasTMFlag(p, TM_ALLOWS_SUBMERGING))
         && (monst == &player || monst->creatureState == MONSTER_WANDERING
             || (monst->creatureState == MONSTER_ALLY && !(cellHasTMFlag(p, TM_IS_SECRET))))
         && !(monst->status[STATUS_ENTRANCED])

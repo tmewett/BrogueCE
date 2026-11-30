@@ -1,0 +1,1 @@
+Eels (and other submerging monsters such as krakens and bog monsters) no longer get dumped onto dry land when they swap places with their pack leader over a trap hidden under water. Previously this could leave an eel stranded out of the water, where it would "leap" around and be unable to get back.
