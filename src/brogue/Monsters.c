@@ -51,7 +51,7 @@ void mutateMonster(creature *monst, short mutationIndex) {
 }
 
 // Returns whether the given mutation can be applied to a monster of the given type. Mutations that set
-// their own dungeon feature would replace the monster's passive one (e.g. the zombie's rot gas), so they
+// their own dungeon feature would replace the monster's passive gas (e.g. the zombie's rot gas), so they
 // are not allowed on monsters that have one.
 boolean mutationAllowedForMonster(const creatureType *monsterType, short mutationIndex) {
     const mutation *theMut = &(mutationCatalog[mutationIndex]);
@@ -59,7 +59,8 @@ boolean mutationAllowedForMonster(const creatureType *monsterType, short mutatio
         || (monsterType->abilityFlags & theMut->forbiddenAbilityFlags)) {
         return false;
     }
-    if (monsterType->DFChance > 0 && monsterType->DFType > 0 && theMut->DFType > 0) {
+    if (monsterType->DFChance > 0 && monsterType->DFType > 0 && theMut->DFType > 0
+        && dungeonFeatureCatalog[monsterType->DFType].layer == GAS) {
         return false;
     }
     return true;
