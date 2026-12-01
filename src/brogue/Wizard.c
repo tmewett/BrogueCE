@@ -283,8 +283,7 @@ static void dialogCreateMonsterChooseMutation(creature *theMonster) {
     brogueButton buttons[DIALOG_CREATE_ITEM_MAX_BUTTONS];
 
     for (i=0; i<NUMBER_MUTATORS; i++) {
-        if (!(theMonster->info.flags & mutationCatalog[i].forbiddenFlags)
-            && !(theMonster->info.abilityFlags & mutationCatalog[i].forbiddenAbilityFlags)) {
+        if (mutationAllowedForMonster(&theMonster->info, i)) {
             strncpy(buttonText, mutationCatalog[i].title, COLS);
             initializeCreateItemButton(&(buttons[j]), buttonText);
             buttons[j].command = i; // Store the mutation index (as opposed to the button index)
