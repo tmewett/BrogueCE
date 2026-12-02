@@ -1171,7 +1171,7 @@ void gameOver(char *killedBy, boolean useCustomPhrasing) {
         if (theItem->category & GEM) {
             numGems += theItem->quantity;
         }
-}
+    }
     rogue.gold += 500 * numGems;
     theEntry.score = rogue.gold;
 
