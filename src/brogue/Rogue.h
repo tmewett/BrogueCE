@@ -1924,7 +1924,7 @@ enum terrainFlagCatalog {
     T_IS_FIRE                       = Fl(11),       // terrain is a type of fire; ignites neighboring flammable cells
     T_ENTANGLES                     = Fl(12),       // entangles players and monsters like a spiderweb
     T_IS_DEEP_WATER                 = Fl(13),       // steals items 50% of the time and moves them around randomly
-    T_CAUSES_DAMAGE                 = Fl(14),       // anything on the tile takes max(1-2, 10%) damage per turn
+    T_CAUSES_DAMAGE                 = Fl(14),       // anything on the tile takes max(1, 1/15 maxHP) damage per turn
     T_CAUSES_NAUSEA                 = Fl(15),       // any creature on the tile becomes nauseous
     T_CAUSES_PARALYSIS              = Fl(16),       // anything caught on this tile is paralyzed
     T_CAUSES_CONFUSION              = Fl(17),       // causes creatures on this tile to become confused
