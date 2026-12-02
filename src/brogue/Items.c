@@ -2075,6 +2075,10 @@ void itemDetails(char *buf, const item *theItem) {
                             (strengthModifier(theItem) > 0 ? "excess" : "inadequate"));
                     strcat(buf, buf2);
                 }
+                if (!((theItem->enchant1 > 0 && (theItem->flags & ITEM_MAGIC_DETECTED)) || strengthModifier(theItem))) {
+                    sprintf(buf2, " ");
+                    strcat(buf, buf2);
+                }
 
                 if (theItem->category & WEAPON) {
                     sprintf(buf2, "It will reveal its secrets if you defeat %i%s %s with it. ",
@@ -2471,6 +2475,9 @@ void itemDetails(char *buf, const item *theItem) {
                         theItem->enchant1,
                         new == 0 ? "" : ", with your current rings,",
                         FP_DIV(staffChargeDuration(theItem), 10 * ringWisdomMultiplier(new * FP_FACTOR)));
+                strcat(buf, buf2);
+            } else {
+                sprintf(buf2, " ");
                 strcat(buf, buf2);
             }
 
