@@ -250,18 +250,18 @@ void flushBufferToFile() {
 
 void fillBufferFromFile() {
 //  short i;
-    FILE *saveFile = fopen(currentFilePath, "rb");
-    if (saveFile == NULL) {
+    FILE *recordFile = fopen(currentFilePath, "rb");
+    if (recordFile == NULL) {
         recordingBufferLength = 0;
         recordingBufferIdx = 0;
         return;
     }
-    fseek(saveFile, saveFileIdx, SEEK_SET);
+    fseek(recordFile, saveFileIdx, SEEK_SET);
 
     recordingBufferLength = fread((void *) recordingBuffer, 1, INPUT_RECORD_BUFFER_THRESHOLD, recordFile);
 
-    saveFileIdx = ftell(saveFile);
-    fclose(saveFile);
+    saveFileIdx = ftell(recordFile);
+    fclose(recordFile);
 
     recordingBufferIdx = 0;
 }
@@ -1296,7 +1296,7 @@ void switchToPlaying() {
     rogue.playbackFastForward   = false;
     rogue.playbackOmniscience   = false;
     rogue.recording             = true;
-    recordingBufferIdx   = 0;
+    recordingBufferIdx          = 0;
     copyFile(currentFilePath, lastGamePath, recordingLocation);
 #ifndef ENABLE_PLAYBACK_SWITCH
     if (DELETE_SAVE_FILE_AFTER_LOADING) {

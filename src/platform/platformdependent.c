@@ -362,14 +362,14 @@ static short loadScoreBuffer() {
 
         if (success) {
             // convert date to DATE_FORMAT
-            rawtime = (time_t) scoreBuffer[i].dateNumber;
+            rawtime = (time_t) entry->dateNumber;
             timeinfo = localtime(&rawtime);
-            strftime(scoreBuffer[i].dateText, DCOLS, DATE_FORMAT, timeinfo);
+            strftime(entry->dateText, DCOLS, DATE_FORMAT, timeinfo);
         } else {
-            scoreBuffer[i].score = 0;
-            scoreBuffer[i].dateNumber = 0;
-            scoreBuffer[i].dateText[0] = 0;
-            scoreBuffer[i].description[0] = 0;
+            entry->score = 0;
+            entry->dateNumber = 0;
+            entry->dateText[0] = 0;
+            entry->description[0] = 0;
         }
     }
     fclose(scoresFile);
