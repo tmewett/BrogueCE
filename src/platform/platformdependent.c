@@ -334,6 +334,7 @@ static short loadScoreBuffer() {
     FILE *scoresFile;
     time_t rawtime;
     struct tm * timeinfo;
+    char buf[2*COLS];
 
     char highScoresFilename[BROGUE_FILENAME_MAX];
     setHighScoresFilename(highScoresFilename, BROGUE_FILENAME_MAX);
@@ -344,29 +345,32 @@ static short loadScoreBuffer() {
         initScores();
         scoresFile = fopen(highScoresFilename, "r");
     }
+
     if (scoresFile == NULL) {
         return 0;
     }
 
     for (i=0; i<HIGH_SCORES_COUNT; i++) {
-        // load score and also the date in seconds
-        if (fscanf(scoresFile, "%li\t%li\t", &(scoreBuffer[i].score), &(scoreBuffer[i].dateNumber)) != 2) {
+        boolean success = false;
+        brogueScoreEntry *entry = &(scoreBuffer[i]);
+
+        // Read a complete line, then parse
+        if (fgets(buf, sizeof(buf), scoresFile) != NULL) {
+            brogueAssert(COLS > 99); // Enforce safety for sscanf format into description buffer
+            success = sscanf(buf, "%li\t%li\t%99[^\n]\n", &(entry->score), &(entry->dateNumber), entry->description) == 3;
+        }
+
+        if (success) {
+            // convert date to DATE_FORMAT
+            rawtime = (time_t) scoreBuffer[i].dateNumber;
+            timeinfo = localtime(&rawtime);
+            strftime(scoreBuffer[i].dateText, DCOLS, DATE_FORMAT, timeinfo);
+        } else {
             scoreBuffer[i].score = 0;
             scoreBuffer[i].dateNumber = 0;
+            scoreBuffer[i].dateText[0] = 0;
+            scoreBuffer[i].description[0] = 0;
         }
-
-        // load description
-        if (fgets(scoreBuffer[i].description, COLS, scoresFile) == NULL) {
-            scoreBuffer[i].description[0] = '\0';
-        } else if (scoreBuffer[i].description[0] != '\0') {
-            // strip the newline off the end
-            scoreBuffer[i].description[strlen(scoreBuffer[i].description) - 1] = '\0';
-        }
-
-        // convert date to DATE_FORMAT
-        rawtime = (time_t) scoreBuffer[i].dateNumber;
-        timeinfo = localtime(&rawtime);
-        strftime(scoreBuffer[i].dateText, DCOLS, DATE_FORMAT, timeinfo);
     }
     fclose(scoresFile);
     return sortScoreBuffer();
