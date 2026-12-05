@@ -21,6 +21,7 @@
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <math.h>
 
 #include "Rogue.h"
 #include "GlobalsBase.h"
@@ -1311,7 +1312,7 @@ static boolean inscribeItem(item *theItem) {
     }
 }
 
-boolean itemCanBeCalled(item *theItem) {
+boolean itemCanBeCalled(const item *theItem) {
     if (theItem->category & (WEAPON|ARMOR|SCROLL|RING|POTION|STAFF|WAND|CHARM)) {
         return true;
     } else if ((theItem->category & (POTION | SCROLL))
@@ -1427,7 +1428,7 @@ void call(item *theItem) {
 // If baseColor is provided, then the suffix will be in gray, flavor portions of the item name (e.g. a "pink" potion,
 //  a "sandalwood" staff, a "ruby" ring) will be in dark purple, and the Amulet of Yendor and lumenstones will be in yellow.
 //  BaseColor itself will be the color that the name reverts to outside of these colored portions.
-void itemName(item *theItem, char *root, boolean includeDetails, boolean includeArticle, const color *baseColor) {
+void itemName(const item *theItem, char *root, boolean includeDetails, boolean includeArticle, const color *baseColor) {
     char buf[DCOLS * 5], pluralization[10], article[10] = "", runicName[30],
     grayEscapeSequence[5], purpleEscapeSequence[5], yellowEscapeSequence[5], baseEscapeSequence[5];
     color tempColor;
@@ -1718,7 +1719,7 @@ void itemName(item *theItem, char *root, boolean includeDetails, boolean include
     return;
 }
 
-void itemKindName(item *theItem, char *kindName) {
+void itemKindName(const item *theItem, char *kindName) {
 
     // use lookup table for randomly generated items with more than one kind per category
     if (theItem->category & (ARMOR | CHARM | FOOD | POTION | RING | SCROLL | STAFF | WAND | WEAPON)) {
@@ -1745,7 +1746,7 @@ void itemKindName(item *theItem, char *kindName) {
     }
 }
 
-void itemRunicName(item *theItem, char *runicName) {
+void itemRunicName(const item *theItem, char *runicName) {
     char vorpalEnemyMonsterClass[15] ="";
 
     if (theItem->flags & ITEM_RUNIC) {
@@ -1815,7 +1816,7 @@ boolean isVowelish(char *theChar) {
     }
 }
 
-static fixpt enchantIncrement(item *theItem) {
+static fixpt enchantIncrement(const item *theItem) {
     if (theItem->category & (WEAPON | ARMOR)) {
         if (theItem->strengthRequired == 0) {
             return FP_FACTOR;
@@ -1829,7 +1830,7 @@ static fixpt enchantIncrement(item *theItem) {
     }
 }
 
-boolean itemIsCarried(item *theItem) {
+boolean itemIsCarried(const item *theItem) {
     item *tempItem;
 
     for (tempItem = packItems->nextItem; tempItem != NULL; tempItem = tempItem->nextItem) {
@@ -1840,7 +1841,7 @@ boolean itemIsCarried(item *theItem) {
     return false;
 }
 
-static short effectiveRingEnchant(item *theItem) {
+static short effectiveRingEnchant(const item *theItem) {
     if (theItem->category != RING) {
         return 0;
     }
@@ -1880,7 +1881,7 @@ static boolean monsterClassHasAcidicMonster(const short classID) {
     return false;
 }
 
-void itemDetails(char *buf, item *theItem) {
+void itemDetails(char *buf, const item *theItem) {
     char buf2[1000], buf3[1000], theName[500], goodColorEscape[20], badColorEscape[20], whiteColorEscape[20];
     boolean singular, carried;
     fixpt enchant;
@@ -2090,62 +2091,74 @@ void itemDetails(char *buf, item *theItem) {
             }
 
             // Display the known percentage by which the armor/weapon will increase/decrease accuracy/damage/defense if not already equipped.
-            if (!(theItem->flags & ITEM_EQUIPPED)) {
-                if (theItem->category & WEAPON) {
-                    current = player.info.accuracy;
-                    if (rogue.weapon) {
-                        currentDamage = (rogue.weapon->damage.lowerBound + rogue.weapon->damage.upperBound) * FP_FACTOR / 2;
-                        if ((rogue.weapon->flags & ITEM_IDENTIFIED) || rogue.playbackOmniscience) {
-                            current = current * accuracyFraction(netEnchant(rogue.weapon)) / FP_FACTOR;
-                            currentDamage = currentDamage * damageFraction(netEnchant(rogue.weapon)) / FP_FACTOR;
-                        } else {
-                            current = current * accuracyFraction(strengthModifier(rogue.weapon)) / FP_FACTOR;
-                            currentDamage = currentDamage * damageFraction(strengthModifier(rogue.weapon)) / FP_FACTOR;
-                        }
+            if (!(theItem->flags & ITEM_EQUIPPED) && (theItem->category & WEAPON)) {
+                current = player.info.accuracy;
+                if (rogue.weapon) {
+                    currentDamage = (rogue.weapon->damage.lowerBound + rogue.weapon->damage.upperBound) * FP_FACTOR / 2;
+                    if ((rogue.weapon->flags & ITEM_IDENTIFIED) || rogue.playbackOmniscience) {
+                        current = current * accuracyFraction(netEnchant(rogue.weapon)) / FP_FACTOR;
+                        currentDamage = currentDamage * damageFraction(netEnchant(rogue.weapon)) / FP_FACTOR;
                     } else {
-                        currentDamage = (player.info.damage.lowerBound + player.info.damage.upperBound) * FP_FACTOR / 2;
+                        current = current * accuracyFraction(strengthModifier(rogue.weapon)) / FP_FACTOR;
+                        currentDamage = currentDamage * damageFraction(strengthModifier(rogue.weapon)) / FP_FACTOR;
                     }
+                } else {
+                    currentDamage = (player.info.damage.lowerBound + player.info.damage.upperBound) * FP_FACTOR / 2;
+                }
 
-                    new = player.info.accuracy;
-                    newDamage = (theItem->damage.lowerBound + theItem->damage.upperBound) * FP_FACTOR / 2;
-                    if ((theItem->flags & ITEM_IDENTIFIED) || rogue.playbackOmniscience) {
-                        new = new * accuracyFraction(netEnchant(theItem)) / FP_FACTOR;
-                        newDamage = newDamage * damageFraction(netEnchant(theItem)) / FP_FACTOR;
-                    } else {
-                        new = new * accuracyFraction(strengthModifier(theItem)) / FP_FACTOR;
-                        newDamage = newDamage * damageFraction(strengthModifier(theItem)) / FP_FACTOR;
-                    }
-                    accuracyChange  = (new * 100 / current) - 100;
-                    damageChange    = (newDamage * 100 / currentDamage) - 100;
-                    sprintf(buf2, "Wielding the %s%s will %s your current accuracy by %s%i%%%s, and will %s your current damage by %s%i%%%s. ",
-                            theName,
-                            ((theItem->flags & ITEM_IDENTIFIED) || rogue.playbackOmniscience) ? "" : ", assuming it has no hidden properties,",
-                            (((short) accuracyChange) < 0) ? "decrease" : "increase",
-                            (((short) accuracyChange) < 0) ? badColorEscape : (accuracyChange > 0 ? goodColorEscape : ""),
-                            abs((short) accuracyChange),
-                            whiteColorEscape,
-                            (((short) damageChange) < 0) ? "decrease" : "increase",
-                            (((short) damageChange) < 0) ? badColorEscape : (damageChange > 0 ? goodColorEscape : ""),
-                            abs((short) damageChange),
+                new = player.info.accuracy;
+                newDamage = (theItem->damage.lowerBound + theItem->damage.upperBound) * FP_FACTOR / 2;
+                if ((theItem->flags & ITEM_IDENTIFIED) || rogue.playbackOmniscience) {
+                    new = new * accuracyFraction(netEnchant(theItem)) / FP_FACTOR;
+                    newDamage = newDamage * damageFraction(netEnchant(theItem)) / FP_FACTOR;
+                } else {
+                    new = new * accuracyFraction(strengthModifier(theItem)) / FP_FACTOR;
+                    newDamage = newDamage * damageFraction(strengthModifier(theItem)) / FP_FACTOR;
+                }
+                accuracyChange  = (new * 100 / current) - 100;
+                damageChange    = (newDamage * 100 / currentDamage) - 100;
+                sprintf(buf2, "Wielding the %s%s will %s your current accuracy by %s%i%%%s, and will %s your current damage by %s%i%%%s. ",
+                        theName,
+                        ((theItem->flags & ITEM_IDENTIFIED) || rogue.playbackOmniscience) ? "" : ", assuming it has no hidden properties,",
+                        (((short) accuracyChange) < 0) ? "decrease" : "increase",
+                        (((short) accuracyChange) < 0) ? badColorEscape : (accuracyChange > 0 ? goodColorEscape : ""),
+                        abs((short) accuracyChange),
+                        whiteColorEscape,
+                        (((short) damageChange) < 0) ? "decrease" : "increase",
+                        (((short) damageChange) < 0) ? badColorEscape : (damageChange > 0 ? goodColorEscape : ""),
+                        abs((short) damageChange),
+                        whiteColorEscape);
+                strcat(buf, buf2);
+            } else if (theItem->category & ARMOR) {
+                float armorValue;
+
+                if ((theItem->flags & ITEM_IDENTIFIED) || rogue.playbackOmniscience) {
+                    armorValue = theItem->armor;
+                    armorValue += 10 * netEnchant(theItem) / FP_FACTOR;
+                    armorValue /= 10;
+                } else {
+                    armorValue = armorValueIfUnenchanted(theItem);
+                }
+
+                armorValue = max(0, armorValue);
+                // If `armorValue` should end in 0.25 or 0.75, the last digit is truncated, so re-add it here.
+                float armorValueFractionalPart = armorValue - floor(armorValue);
+                if (fabs(armorValueFractionalPart - 0.2) < 1.0e-5 || fabs(armorValueFractionalPart - 0.7) < 1.0e-5) {
+                    armorValue += 0.05;
+                }
+
+                if (theItem->flags & ITEM_EQUIPPED) {
+                    sprintf(buf2, "%s has an armor rating of %s%.2f%s. ",
+                            ((theItem->flags & ITEM_IDENTIFIED) || rogue.playbackOmniscience) ? "It" : "If it has no hidden properties, it",
+                            armorValue > 0 ? goodColorEscape : badColorEscape,
+                            armorValue,
                             whiteColorEscape);
                 } else {
-                    new = 0;
-
-                    if ((theItem->flags & ITEM_IDENTIFIED) || rogue.playbackOmniscience) {
-                        new = theItem->armor;
-                        new += 10 * netEnchant(theItem) / FP_FACTOR;
-                        new /= 10;
-                    } else {
-                        new = armorValueIfUnenchanted(theItem);
-                    }
-
-                    new = max(0, new);
-
-                    sprintf(buf2, "Wearing the %s%s will result in an armor rating of %s%i%s. ",
+                    sprintf(buf2, "Wearing the %s%s will result in an armor rating of %s%.2f%s. ",
                             theName,
                             ((theItem->flags & ITEM_IDENTIFIED) || rogue.playbackOmniscience) ? "" : ", assuming it has no hidden properties,",
-                            (new > displayedArmorValue() ? goodColorEscape : (new < displayedArmorValue() ? badColorEscape : whiteColorEscape)),
-                            new, whiteColorEscape);
+                            (armorValue > displayedArmorValue() ? goodColorEscape : (armorValue < displayedArmorValue() ? badColorEscape : whiteColorEscape)),
+                            armorValue, whiteColorEscape);
                 }
                 strcat(buf, buf2);
             }
@@ -3189,22 +3202,22 @@ void updateEncumbrance() {
 }
 
 // Estimates the armor value of the given item, assuming the item is unenchanted.
-short armorValueIfUnenchanted(item *theItem) {
-    short averageValue = (armorTable[theItem->kind].range.upperBound + armorTable[theItem->kind].range.lowerBound) / 2;
-    short strengthAdjusted = averageValue + 10 * strengthModifier(theItem) / FP_FACTOR;
+float armorValueIfUnenchanted(const item *theItem) {
+    float averageValue = (armorTable[theItem->kind].range.upperBound + armorTable[theItem->kind].range.lowerBound) / 2;
+    float strengthAdjusted = averageValue + 10 * strengthModifier(theItem) / FP_FACTOR;
     return max(0, strengthAdjusted / 10);
 }
 
 // Calculates the armor value to display to the player (estimated if the item is unidentified).
-short displayedArmorValue() {
+float displayedArmorValue() {
     if (!rogue.armor || (rogue.armor->flags & ITEM_IDENTIFIED)) {
-        return player.info.defense / 10;
+        return ((float) player.info.defense) / 10;
     } else {
         return armorValueIfUnenchanted(rogue.armor);
     }
 }
 
-void strengthCheck(item *theItem, boolean noisy) {
+void strengthCheck(const item *theItem, boolean noisy) {
     char buf1[COLS], buf2[COLS*2];
     short strengthDeficiency;
 
@@ -3691,7 +3704,7 @@ static boolean tunnelize(short x, short y) {
 /// @param monst The monster
 /// @param isBolt True to check for a negation bolt. False for negation blast.
 /// @return True if negation will have an effect
-static boolean negationWillAffectMonster(creature *monst, boolean isBolt) {
+static boolean negationWillAffectMonster(const creature *monst, boolean isBolt) {
 
     // negation bolts don't affect monsters that always reflect. negation never affects the warden.
     if ((isBolt && (monst->info.abilityFlags & MA_REFLECT_100))
@@ -3713,7 +3726,6 @@ static boolean negationWillAffectMonster(creature *monst, boolean isBolt) {
         || (monst->status[STATUS_DISCORDANT])
         || (monst->status[STATUS_SHIELDED])
         || (monst->status[STATUS_INVISIBLE])
-        || (monst->status[STATUS_MAGICAL_FEAR])
         || (monst->status[STATUS_LEVITATING])
         || (monst->movementSpeed != monst->info.movementSpeed)
         || (monst->attackSpeed != monst->info.attackSpeed)
@@ -3889,10 +3901,22 @@ static boolean polymorph(creature *monst) {
     monst->wasNegated = false;
     initializeStatus(monst);
 
-    if (monst->bookkeepingFlags & MB_CAPTIVE) {
+    if (monst->bookkeepingFlags & (MB_LEADER | MB_CAPTIVE)) {
         demoteMonsterFromLeadership(monst);
-        monst->creatureState = MONSTER_TRACKING_SCENT;
-        monst->bookkeepingFlags &= ~MB_CAPTIVE;
+        if (monst->bookkeepingFlags & MB_CAPTIVE) {
+            monst->bookkeepingFlags &= ~MB_CAPTIVE;
+            monst->creatureState = MONSTER_TRACKING_SCENT;
+        }
+    }
+    // A leader can also be a follower (a pack conjurer leading its summoned
+    // blades), so detach it from its own leader as well.
+    if (monst->bookkeepingFlags & MB_FOLLOWER) {
+        creature *formerLeader = monst->leader;
+        monst->bookkeepingFlags &= ~MB_FOLLOWER;
+        monst->leader = NULL;
+        if (formerLeader && formerLeader != monst) {
+            checkForContinuedLeadership(formerLeader);
+        }
     }
     monst->bookkeepingFlags &= ~(MB_SEIZING | MB_SEIZED);
 
@@ -3935,6 +3959,7 @@ void haste(creature *monst, short turns) {
 
 void heal(creature *monst, short percent, boolean panacea) {
     char buf[COLS], monstName[COLS];
+    boolean wasAtFullHealth = (monst->currentHP >= monst->info.maxHP);
     monst->currentHP = min(monst->info.maxHP, monst->currentHP + percent * monst->info.maxHP / 100);
     if (panacea) {
         if (monst->status[STATUS_HALLUCINATING] > 1) {
@@ -3968,7 +3993,8 @@ void heal(creature *monst, short percent, boolean panacea) {
     }
     if (canDirectlySeeMonster(monst)
         && monst != &player
-        && !panacea) {
+        && !panacea
+        && !wasAtFullHealth) {
 
         monsterName(monstName, monst, true);
         sprintf(buf, "%s looks healthier", monstName);
@@ -4043,35 +4069,6 @@ static void rechargeItems(unsigned long categories) {
         message("a surge of energy courses through your pack, but nothing happens.", 0);
     }
 }
-
-//void causeFear(const char *emitterName) {
-//    creature *monst;
-//    short numberOfMonsters = 0;
-//    char buf[DCOLS*3], mName[DCOLS];
-//
-//    for (monst = monsters->nextCreature; monst != NULL; monst = monst->nextCreature) {
-//        if (pmapAt(monst->loc)->flags & IN_FIELD_OF_VIEW
-//            && monst->creatureState != MONSTER_FLEEING
-//            && !(monst->info.flags & (MONST_INANIMATE | MONST_INVULNERABLE))) {
-//
-//            monst->status[STATUS_MAGICAL_FEAR] = monst->maxStatus[STATUS_MAGICAL_FEAR] = rand_range(150, 225);
-//            monst->creatureState = MONSTER_FLEEING;
-//            if (canSeeMonster(monst)) {
-//                numberOfMonsters++;
-//                monsterName(mName, monst, true);
-//            }
-//        }
-//    }
-//    if (numberOfMonsters > 1) {
-//        sprintf(buf, "%s emits a brilliant flash of red light, and the monsters flee!", emitterName);
-//    } else if (numberOfMonsters == 1) {
-//        sprintf(buf, "%s emits a brilliant flash of red light, and %s flees!", emitterName, mName);
-//    } else {
-//        sprintf(buf, "%s emits a brilliant flash of red light!", emitterName);
-//    }
-//    message(buf, 0);
-//    colorFlash(&redFlashColor, 0, IN_FIELD_OF_VIEW, 15, DCOLS, player.loc.x, player.loc.y);
-//}
 
 static void negationBlast(const char *emitterName, const short distance) {
     item *theItem;
@@ -4206,7 +4203,7 @@ static boolean imbueInvisibility(creature *monst, short duration) {
     return autoID;
 }
 
-boolean projectileReflects(creature *attacker, creature *defender) {
+boolean projectileReflects(const creature *attacker, const creature *defender) {
     short prob;
     fixpt netReflectionLevel;
 
@@ -4337,7 +4334,7 @@ static void beckonMonster(creature *monst, short x, short y) {
     }
 }
 
-enum boltEffects boltEffectForItem(item *theItem) {
+enum boltEffects boltEffectForItem(const item *theItem) {
     if (theItem->category & (STAFF | WAND)) {
         return boltCatalog[tableForItemCategory(theItem->category)[theItem->kind].power].boltEffect;
     } else {
@@ -4345,7 +4342,7 @@ enum boltEffects boltEffectForItem(item *theItem) {
     }
 }
 
-enum boltType boltForItem(item *theItem) {
+enum boltType boltForItem(const item *theItem) {
     if (theItem->category & (STAFF | WAND)) {
         return tableForItemCategory(theItem->category)[theItem->kind].power;
     } else {
@@ -4441,10 +4438,9 @@ static boolean updateBolt(bolt *theBolt, creature *caster, short x, short y,
                     // monster lives
                     if (monst->creatureMode != MODE_PERM_FLEEING
                         && monst->creatureState != MONSTER_ALLY
-                        && (monst->creatureState != MONSTER_FLEEING || monst->status[STATUS_MAGICAL_FEAR])) {
+                        && monst->creatureState != MONSTER_FLEEING) {
 
                         monst->creatureState = MONSTER_TRACKING_SCENT;
-                        monst->status[STATUS_MAGICAL_FEAR] = 0;
                     }
                     if (boltInView) {
                         sprintf(buf, "%s %s hits %s",
@@ -4538,7 +4534,8 @@ static boolean updateBolt(bolt *theBolt, creature *caster, short x, short y,
                                 flashMonster(monst, boltCatalog[BOLT_DOMINATION].backColor, 100);
                             }
                         }
-                    } else if (canSeeMonster(monst)) {
+                    } else if (canSeeMonster(monst)
+                        && monst->currentHP < monst->info.maxHP) {
                         if (autoID) {
                             *autoID = true;
                         }
@@ -4612,14 +4609,16 @@ static boolean updateBolt(bolt *theBolt, creature *caster, short x, short y,
                     }
                 }
                 break;
-            case BE_HEALING:
+            case BE_HEALING: {
+                boolean wasAtFullHealth = (monst->currentHP >= monst->info.maxHP);
                 heal(monst, theBolt->magnitude * 10, false);
-                if (canSeeMonster(monst)) {
+                if (canSeeMonster(monst) && !wasAtFullHealth) {
                     if (autoID) {
                         *autoID = true;
                     }
                 }
                 break;
+            }
             case BE_PLENTY:
                 if (!(monst->info.flags & (MONST_INANIMATE | MONST_INVULNERABLE))) {
                     newMonst = cloneMonster(monst, true, true);
@@ -6028,14 +6027,11 @@ static boolean hitMonsterWithProjectileWeapon(creature *thrower, creature *monst
 
     if (monst != &player
         && monst->creatureMode != MODE_PERM_FLEEING
-        && (monst->creatureState != MONSTER_FLEEING || monst->status[STATUS_MAGICAL_FEAR])
+        && monst->creatureState != MONSTER_FLEEING
         && !(monst->bookkeepingFlags & MB_CAPTIVE)
         && monst->creatureState != MONSTER_ALLY) {
 
         monst->creatureState = MONSTER_TRACKING_SCENT;
-        if (monst->status[STATUS_MAGICAL_FEAR]) {
-            monst->status[STATUS_MAGICAL_FEAR] = 1;
-        }
     }
 
     if (thrower == &player) {
@@ -7468,7 +7464,7 @@ short magicCharDiscoverySuffix(short category, short kind) {
 -1 if the item is of bad magic
  0 if it is neutral
  1 if it is of good magic */
-int itemMagicPolarity(item *theItem) {
+int itemMagicPolarity(const item *theItem) {
     itemTable *theItemTable = tableForItemCategory(theItem->category);
     switch (theItem->category) {
         case WEAPON:
@@ -8039,7 +8035,7 @@ void shuffleFlavors() {
     }
 }
 
-unsigned long itemValue(item *theItem) {
+unsigned long itemValue(const item *theItem) {
     switch (theItem->category) {
         case AMULET:
             return 35000;

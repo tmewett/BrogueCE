@@ -1540,15 +1540,22 @@ boolean buildAMachine(enum machineTypes bp,
                         // we pass the monsters and items that it spawned back to the parent,
                         // so that if the parent fails, they can all be freed.
                         int i;
+                        // Remember the item's key locations before any adoption attempt, so that a failed
+                        // attempt can't leave it keyed to a location in a machine that no longer exists.
+                        keyLocationProfile keyLocBackup[KEY_ID_MAXIMUM];
+                        if (theItem) {
+                            memcpy(keyLocBackup, theItem->keyLoc, sizeof(keyLocBackup));
+                        }
                         for (i=10; i > 0; i--) {
                             // First make sure our adopted item, if any, is not on the floor or in the pack already.
                             // Otherwise, a previous attempt to place it may have put it on the floor in a different
                             // machine, only to have that machine fail and be deleted, leaving the item remaining on
-                            // the floor where placed.
+                            // the floor where placed. For the same reason, restore its key locations.
                             if ((feature->flags & MF_OUTSOURCE_ITEM_TO_MACHINE) && theItem) {
                                 removeItemFromChain(theItem, floorItems);
                                 removeItemFromChain(theItem, packItems);
                                 theItem->nextItem = NULL;
+                                memcpy(theItem->keyLoc, keyLocBackup, sizeof(keyLocBackup));
                                 success = buildAMachine(-1, -1, -1, BP_ADOPT_ITEM, theItem, p->spawnedItemsSub, p->spawnedMonstersSub);
                             } else if (feature->flags & MF_BUILD_VESTIBULE) {
                                 success = buildAMachine(-1, featX, featY, BP_VESTIBULE, NULL, p->spawnedItemsSub, p->spawnedMonstersSub);
@@ -1897,7 +1904,7 @@ static void cleanUpLakeBoundaries() {
                         x = i;
                         y = j + 1;
                     }
-                    if (x) {
+                    if (x && !(pmap[i][j].flags & HAS_MONSTER)) {
                         madeChange = true;
                         for (layer = 0; layer < NUMBER_TERRAIN_LAYERS; layer++) {
                             pmap[i][j].layers[layer] = pmap[x][y].layers[layer];
@@ -3820,23 +3827,71 @@ void initializeLevel(pos upStairsLoc) {
     freeGrid(mapToPit);
 }
 
+static boolean locationEmpty(pos loc) {
+    return !(pmapAt(loc)->flags & (HAS_PLAYER | HAS_MONSTER | HAS_STAIRS | HAS_ITEM | IS_IN_MACHINE));
+}
+
+static boolean filterTerrain(pos loc, short terrainType) {
+    // Wildcard terrainType always matches
+    if (terrainType < 0) return true;
+
+    boolean terrainMatch = cellHasTerrainType(loc, terrainType);
+
+    // How do the tiles respond to pathing?
+    boolean desiredTileAllowsPathing  = !(tileCatalog[terrainType].flags & T_PATHING_BLOCKER);
+    boolean selectedTileAllowsPathing = !cellHasTerrainFlag(loc, T_PATHING_BLOCKER);
+
+    // The desired and selected tile must match path-blocking behavior
+    boolean pathingMatch = desiredTileAllowsPathing == selectedTileAllowsPathing;
+
+    return terrainMatch && pathingMatch;
+}
+
+static boolean filterDungeon(pos loc, short dungeonType) {
+    // Wildcard dungeonType always matches
+    if (dungeonType < 0) return true;
+
+    boolean dungeonMatch = pmapAt(loc)->layers[DUNGEON] == dungeonType;
+
+    // How do the tiles respond to items?
+    boolean desiredTileAllowsItems  = !(tileCatalog[dungeonType].flags & T_OBSTRUCTS_ITEMS);
+    boolean selectedTileAllowsItems = !cellHasTerrainFlag(loc, T_OBSTRUCTS_ITEMS);
+
+    // The desired and selected tile must match item-blocking behavior
+    boolean itemMatch = desiredTileAllowsItems == selectedTileAllowsItems;
+
+    return dungeonMatch && itemMatch;
+}
+
+static boolean filterLiquid(pos loc, short liquidType) {
+    // Wildcard liquidType always matches
+    if (liquidType < 0) return true;
+
+    return pmapAt(loc)->layers[LIQUID] == liquidType;
+}
+
+static boolean filterLocation(pos loc, short dungeonType, short liquidType, short terrainType) {
+    // Specifying a terrainType overrides the dungeon/liquid match case
+    if (terrainType >= 0) {
+        return locationEmpty(loc)
+            && filterTerrain(loc, terrainType);
+    }
+
+    // Otherwise make sure both dungeon and liquid types match
+    return locationEmpty(loc)
+        && filterDungeon(loc, dungeonType)
+        && filterLiquid(loc, liquidType);
+}
+
 // fills (*x, *y) with the coordinates of a random cell with
 // no creatures, items or stairs and with either a matching liquid and dungeon type
 // or at least one layer of type terrainType.
 // A dungeon, liquid type of -1 will match anything.
 boolean randomMatchingLocation(pos* loc, short dungeonType, short liquidType, short terrainType) {
-    short failsafeCount = 0;
-    do {
-        failsafeCount++;
+    for (short failsafeCount = 0; failsafeCount < 500; failsafeCount++) {
         loc->x = rand_range(0, DCOLS - 1);
         loc->y = rand_range(0, DROWS - 1);
-    } while (failsafeCount < 500 && ((terrainType >= 0 && !cellHasTerrainType(*loc, terrainType))
-                                     || (((dungeonType >= 0 && pmapAt(*loc)->layers[DUNGEON] != dungeonType) || (liquidType >= 0 && pmapAt(*loc)->layers[LIQUID] != liquidType)) && terrainType < 0)
-                                     || (pmapAt(*loc)->flags & (HAS_PLAYER | HAS_MONSTER | HAS_STAIRS | HAS_ITEM | IS_IN_MACHINE))
-                                     || (terrainType < 0 && !(tileCatalog[dungeonType].flags & T_OBSTRUCTS_ITEMS)
-                                         && cellHasTerrainFlag(*loc, T_OBSTRUCTS_ITEMS))));
-    if (failsafeCount >= 500) {
-        return false;
+        if (filterLocation(*loc, dungeonType, liquidType, terrainType)) return true;
     }
-    return true;
+    return false;
 }
