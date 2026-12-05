@@ -41,8 +41,8 @@ enum recordingSeekModes {
 };
 
 static void recordChar(unsigned char c) {
-    if (locationInRecordingBuffer < INPUT_RECORD_BUFFER_MAX_SIZE) {
-        inputRecordBuffer[locationInRecordingBuffer++] = c;
+    if (recordingBufferIdx < INPUT_RECORD_BUFFER_MAX_SIZE) {
+        recordingBuffer[recordingBufferIdx++] = c;
         recordingLocation++;
     } else {
         printf("Recording buffer length exceeded at location %li! Turn number %li.\n", recordingLocation - 1, rogue.playerTurnNumber);
@@ -50,7 +50,7 @@ static void recordChar(unsigned char c) {
 }
 
 void considerFlushingBufferToFile() {
-    if (locationInRecordingBuffer >= INPUT_RECORD_BUFFER) {
+    if (recordingBufferIdx >= INPUT_RECORD_BUFFER_THRESHOLD) {
         flushBufferToFile();
     }
 }
@@ -145,8 +145,8 @@ void recordKeystroke(int keystroke, boolean controlKey, boolean shiftKey) {
 }
 
 void cancelKeystroke() {
-    brogueAssert(locationInRecordingBuffer >= 3);
-    locationInRecordingBuffer -= 3; // a keystroke is encoded into 3 bytes
+    brogueAssert(recordingBufferIdx >= 3);
+    recordingBufferIdx -= 3; // a keystroke is encoded into 3 bytes
     recordingLocation -= 3;
 }
 
@@ -196,7 +196,7 @@ static void writeHeaderInfo(char *path) {
     i += 4;
     numberToString(rogue.deepestLevel, 4, &c[i]);
     i += 4;
-    numberToString(lengthOfPlaybackFile, 4, &c[i]);
+    numberToString(saveFileLength, 4, &c[i]);
     i += 4;
 
     if (!fileExists(path)) {
@@ -215,8 +215,8 @@ static void writeHeaderInfo(char *path) {
         fclose(recordFile);
     }
 
-    if (lengthOfPlaybackFile < RECORDING_HEADER_LENGTH) {
-        lengthOfPlaybackFile = RECORDING_HEADER_LENGTH;
+    if (saveFileLength < RECORDING_HEADER_LENGTH) {
+        saveFileLength = RECORDING_HEADER_LENGTH;
     }
 }
 
@@ -229,15 +229,15 @@ void flushBufferToFile() {
         short i;
         FILE *recordFile;
 
-        lengthOfPlaybackFile += locationInRecordingBuffer;
+        saveFileLength += recordingBufferIdx;
         writeHeaderInfo(currentFilePath);
 
-        if (locationInRecordingBuffer != 0) {
+        if (recordingBufferIdx != 0) {
 
             recordFile = fopen(currentFilePath, "ab");
 
-            for (i=0; i<locationInRecordingBuffer; i++) {
-                putc(inputRecordBuffer[i], recordFile);
+            for (i=0; i<recordingBufferIdx; i++) {
+                putc(recordingBuffer[i], recordFile);
             }
 
             if (recordFile) {
@@ -245,32 +245,36 @@ void flushBufferToFile() {
             }
         }
     }
-    locationInRecordingBuffer = 0;
+    recordingBufferIdx = 0;
 }
 
 void fillBufferFromFile() {
 //  short i;
-    FILE *recordFile;
+    FILE *recordFile = fopen(currentFilePath, "rb");
+    if (recordFile == NULL) {
+        recordingBufferLength = 0;
+        recordingBufferIdx = 0;
+        return;
+    }
+    fseek(recordFile, saveFileIdx, SEEK_SET);
 
-    recordFile = fopen(currentFilePath, "rb");
-    fseek(recordFile, positionInPlaybackFile, SEEK_SET);
+    recordingBufferLength = fread((void *) recordingBuffer, 1, INPUT_RECORD_BUFFER_THRESHOLD, recordFile);
 
-    fread((void *) inputRecordBuffer, 1, INPUT_RECORD_BUFFER, recordFile);
-
-    positionInPlaybackFile = ftell(recordFile);
+    saveFileIdx = ftell(recordFile);
     fclose(recordFile);
 
-    locationInRecordingBuffer = 0;
+    recordingBufferIdx = 0;
 }
 
 static unsigned char recallChar() {
     unsigned char c;
-    if (recordingLocation > lengthOfPlaybackFile) {
+    if (recordingLocation >= saveFileLength
+        || recordingBufferIdx >= recordingBufferLength) {
         return END_OF_RECORDING;
     }
-    c = inputRecordBuffer[locationInRecordingBuffer++];
+    c = recordingBuffer[recordingBufferIdx++];
     recordingLocation++;
-    if (locationInRecordingBuffer >= INPUT_RECORD_BUFFER) {
+    if (recordingBufferIdx >= INPUT_RECORD_BUFFER_THRESHOLD) {
         fillBufferFromFile();
     }
     return c;
@@ -360,8 +364,13 @@ void recallEvent(rogueEvent *event) {
                 event->param1 = recallChar();
                 event->param2 = recallChar();
                 break;
-            case RNG_CHECK:
             case END_OF_RECORDING:
+                message("Recording ended prematurely.", REQUIRE_ACKNOWLEDGMENT);
+                printf("Recording ended prematurely at location %li! Turn number %li.\n", recordingLocation, rogue.playerTurnNumber);
+                tryAgain = true;
+                playbackPanic();
+                break;
+            case RNG_CHECK:
             case EVENT_ERROR:
             default:
                 message("Unrecognized event type in playback.", REQUIRE_ACKNOWLEDGMENT);
@@ -476,8 +485,9 @@ void initRecording() {
     RNGLogFile = fopen(RNG_LOG, "a");
 #endif
 
-    locationInRecordingBuffer   = 0;
-    positionInPlaybackFile      = 0;
+    saveFileIdx                 = 0;
+    recordingBufferIdx          = 0;
+    recordingBufferLength       = 0;
     recordingLocation           = 0;
     maxLevelChanges             = 0;
     rogue.playbackOOS           = false;
@@ -488,7 +498,7 @@ void initRecording() {
     rogue.patchVersion          = 0;
 
     if (rogue.playbackMode) {
-        lengthOfPlaybackFile        = 100000; // so recall functions don't freak out
+        saveFileLength              = 100000; // so recall functions don't freak out
         rogue.playbackDelayThisTurn = rogue.playbackDelayPerTurn;
         rogue.playbackPaused        = false;
 
@@ -525,7 +535,7 @@ void initRecording() {
         rogue.seed              = recallNumber(8);          // master random seed
         rogue.howManyTurns      = recallNumber(4);          // how many turns are in this recording
         maxLevelChanges         = recallNumber(4);          // how many times the player changes depths
-        lengthOfPlaybackFile    = recallNumber(4);
+        saveFileLength    = recallNumber(4);
         seedRandomGenerator(rogue.seed);
         previousGameSeed = rogue.seed;
 
@@ -539,12 +549,12 @@ void initRecording() {
         rogue.patchVersion = BROGUE_PATCH;
         strcpy(versionString, gameConst->recordingVersionString);
 
-        lengthOfPlaybackFile = 1;
+        saveFileLength = 1;
         remove(currentFilePath);
         recordFile = fopen(currentFilePath, "wb"); // create the file
         fclose(recordFile);
 
-        flushBufferToFile(); // header info never makes it into inputRecordBuffer when recording
+        flushBufferToFile(); // header info never makes it into recordingBuffer when recording
         rogue.recording = true;
     }
     rogue.currentTurnNumber = 0;
@@ -1055,7 +1065,7 @@ boolean executePlaybackInput(rogueEvent *recordingInput) {
 #ifdef ENABLE_PLAYBACK_SWITCH
                     if (!rogue.gameHasEnded && !rogue.playbackOOS) {
                         switchToPlaying();
-                        lengthOfPlaybackFile = recordingLocation;
+                        saveFileLength = recordingLocation;
                     }
                     return true;
 #endif
@@ -1257,7 +1267,7 @@ void saveRecording(char *filePathWithoutSuffix) {
 
 static void copyFile(char *fromFilePath, char *toFilePath, unsigned long fromFileLength) {
     unsigned long m, n;
-    unsigned char fileBuffer[INPUT_RECORD_BUFFER];
+    unsigned char fileBuffer[INPUT_RECORD_BUFFER_THRESHOLD];
     FILE *fromFile, *toFile;
 
     remove(toFilePath);
@@ -1266,7 +1276,7 @@ static void copyFile(char *fromFilePath, char *toFilePath, unsigned long fromFil
     toFile      = fopen(toFilePath, "wb");
 
     for (n = 0; n < fromFileLength; n += m) {
-        m = min(INPUT_RECORD_BUFFER, fromFileLength - n);
+        m = min(INPUT_RECORD_BUFFER_THRESHOLD, fromFileLength - n);
         fread((void *) fileBuffer, 1, m, fromFile);
         fwrite((void *) fileBuffer, 1, m, toFile);
     }
@@ -1286,7 +1296,7 @@ void switchToPlaying() {
     rogue.playbackFastForward   = false;
     rogue.playbackOmniscience   = false;
     rogue.recording             = true;
-    locationInRecordingBuffer   = 0;
+    recordingBufferIdx          = 0;
     copyFile(currentFilePath, lastGamePath, recordingLocation);
 #ifndef ENABLE_PLAYBACK_SWITCH
     if (DELETE_SAVE_FILE_AFTER_LOADING) {
@@ -1319,9 +1329,9 @@ boolean loadSavedGame() {
         startLevel(rogue.depthLevel, 1);
     }
 
-    if (recordingLocation < lengthOfPlaybackFile) {
+    if (recordingLocation < saveFileLength) {
 
-        progressBarInterval = max(1, lengthOfPlaybackFile / 100);
+        progressBarInterval = max(1, saveFileLength / 100);
         previousRecordingLocation = -1; // unsigned
         clearDisplayBuffer(&dbuf);
         rectangularShading((COLS - 20) / 2, ROWS / 2, 20, 1, &black, INTERFACE_OPACITY, &dbuf);
@@ -1329,7 +1339,7 @@ boolean loadSavedGame() {
         overlayDisplayBuffer(&dbuf);
         rogue.playbackFastForward = true;
 
-        while (recordingLocation < lengthOfPlaybackFile
+        while (recordingLocation < saveFileLength
                && !rogue.gameHasEnded
                && !rogue.playbackOOS) {
 
@@ -1341,7 +1351,7 @@ boolean loadSavedGame() {
 
             if (recordingLocation / progressBarInterval != previousRecordingLocation / progressBarInterval && !rogue.playbackOOS) {
                 rogue.playbackFastForward = false; // so that pauseBrogue looks for inputs
-                printProgressBar((COLS - 20) / 2, ROWS / 2, "[     Loading...   ]", recordingLocation, lengthOfPlaybackFile, &darkPurple, false);
+                printProgressBar((COLS - 20) / 2, ROWS / 2, "[     Loading...   ]", recordingLocation, saveFileLength, &darkPurple, false);
                 while (pauseBrogue(0, PAUSE_BEHAVIOR_DEFAULT)) { // pauseBrogue(0) is necessary to flush the display to the window in SDL, as well as look for inputs
                     rogue.creaturesWillFlashThisTurn = false; // prevent monster flashes from showing up on screen
                     nextBrogueEvent(&theEvent, true, false, true);
@@ -1435,15 +1445,15 @@ void parseFile() {
 
     if (selectFile("Parse recording: ", "Recording.broguerec", "")) {
 
-        oldFileLoc = positionInPlaybackFile;
-        oldRecLoc = recordingLocation;
-        oldBufLoc = locationInRecordingBuffer;
-        oldLength = lengthOfPlaybackFile;
+        oldFileLoc = saveFileIdx;
+        oldRecLoc  = recordingLocation;
+        oldBufLoc  = recordingBufferIdx;
+        oldLength  = saveFileLength;
 
-        positionInPlaybackFile = 0;
-        locationInRecordingBuffer = 0;
-        recordingLocation = 0;
-        lengthOfPlaybackFile = 10000000; // hack so that the recalls don't freak out
+        saveFileIdx        = 0;
+        recordingBufferIdx = 0;
+        recordingLocation  = 0;
+        saveFileLength     = 10000000; // hack so that the recalls don't freak out
         fillBufferFromFile();
 
         descriptionFile = fopen("Recording Description.txt", "w");
@@ -1467,6 +1477,10 @@ void parseFile() {
         for (i=0; recordingLocation < fileLength; i++) {
             startLoc = recordingLocation;
             c = recallChar();
+            if (c == END_OF_RECORDING) {
+                fprintf(descriptionFile, "\nRecording ended prematurely at location %li.", recordingLocation);
+                break;
+            }
             switch (c) {
                 case KEYSTROKE:
                     describeKeystroke(recallChar(), description);
@@ -1492,10 +1506,10 @@ void parseFile() {
 
         fclose(descriptionFile);
 
-        positionInPlaybackFile = oldFileLoc;
-        recordingLocation = oldRecLoc;
-        lengthOfPlaybackFile = oldLength;
-        locationInRecordingBuffer = oldBufLoc;
+        saveFileIdx        = oldFileLoc;
+        recordingLocation  = oldRecLoc;
+        saveFileLength     = oldLength;
+        recordingBufferIdx = oldBufLoc;
         message("File parsed.", 0);
     } else {
         confirmMessages();

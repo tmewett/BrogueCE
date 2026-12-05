@@ -64,12 +64,17 @@ char displayDetail[DCOLS][DROWS];       // used to make certain per-cell data ac
 FILE *RNGLogFile;
 #endif
 
-unsigned char inputRecordBuffer[INPUT_RECORD_BUFFER_MAX_SIZE];
-unsigned short locationInRecordingBuffer;
-unsigned long randomNumbersGenerated;
-unsigned long positionInPlaybackFile;
-unsigned long lengthOfPlaybackFile;
+// Recording buffer
+unsigned char recordingBuffer[INPUT_RECORD_BUFFER_MAX_SIZE];
+unsigned long recordingBufferIdx;
+unsigned long recordingBufferLength;
+
+// Save file indexes
+unsigned long saveFileIdx;
+unsigned long saveFileLength;
 unsigned long recordingLocation;
+
+unsigned long randomNumbersGenerated;
 unsigned long maxLevelChanges;
 char annotationPathname[BROGUE_FILENAME_MAX];   // pathname of annotation file
 uint64_t previousGameSeed;
