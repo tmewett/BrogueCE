@@ -85,13 +85,14 @@ extern FILE *RNGLogFile;
 #define MENU_TITLE_WIDTH    68
 #define MENU_TITLE_HEIGHT   26
 
-extern unsigned char inputRecordBuffer[INPUT_RECORD_BUFFER + 100];
-extern unsigned short locationInRecordingBuffer;
+extern unsigned char recordingBuffer[INPUT_RECORD_BUFFER_MAX_SIZE];
+extern unsigned long recordingBufferIdx;
+extern unsigned long recordingBufferLength;   // number of valid bytes in recordingBuffer during playback
 
-extern unsigned long positionInPlaybackFile;
-extern unsigned long bytesInPlaybackBuffer;   // number of valid bytes in inputRecordBuffer during playback
-extern unsigned long lengthOfPlaybackFile;
+extern unsigned long saveFileIdx;
+extern unsigned long saveFileLength;
 extern unsigned long recordingLocation;
+
 extern unsigned long maxLevelChanges;
 extern char annotationPathname[BROGUE_FILENAME_MAX];    // pathname of annotation file
 extern uint64_t previousGameSeed;
